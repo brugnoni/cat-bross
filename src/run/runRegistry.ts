@@ -15,5 +15,8 @@ export function currentRun(scene: Phaser.Scene): RunState {
 }
 
 export function dispatch(scene: Phaser.Scene, event: RunEvent): void {
-  scene.registry.set(RUN_KEY, applyEvent(currentRun(scene), event));
+  const before = currentRun(scene);
+  const after = applyEvent(before, event);
+  // registry.set fires changedata even for the same value; skip it so listeners only hear real changes.
+  if (after !== before) scene.registry.set(RUN_KEY, after);
 }

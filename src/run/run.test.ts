@@ -25,4 +25,15 @@ describe("Run", () => {
     const run = collectKibble(newRun(), 250);
     expect(run).toMatchObject({ kibble: 250, lives: 9 });
   });
+
+  it("is playing until the Cat reaches the Goal, then the Level is complete", () => {
+    expect(newRun().status).toBe("playing");
+    expect(applyEvent(newRun(), { type: "goalReached" }).status).toBe("levelComplete");
+  });
+
+  it("ignores every event once the Level is complete", () => {
+    const done = applyEvent(collectKibble(newRun(), 2), { type: "goalReached" });
+    expect(collectKibble(done, 5)).toEqual(done);
+    expect(applyEvent(done, { type: "goalReached" })).toBe(done);
+  });
 });
