@@ -26,7 +26,7 @@ export class StreetScene extends Phaser.Scene {
   private cat!: Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
   private map!: Phaser.Tilemaps.Tilemap;
   private keys!: Keys;
-  private clock = 0; // ms of physics time, advanced once per physics step
+  private physicsTimeMs = 0; // advanced once per physics step
   private jumping = false; // only a jump's rise is cut on release, not other upward pushes
   private climbSide: -1 | 0 | 1 = 0; // side of the wall the Cat holds: -1 left, 1 right, 0 not climbing
   private steerLockUntil = 0;
@@ -40,7 +40,7 @@ export class StreetScene extends Phaser.Scene {
 
   create(): void {
     // A restarted scene reuses this object, so per-play state is reset here, not in field initialisers.
-    this.clock = 0;
+    this.physicsTimeMs = 0;
     this.jumping = false;
     this.climbSide = 0;
     this.steerLockUntil = 0;
@@ -112,7 +112,7 @@ export class StreetScene extends Phaser.Scene {
   }
 
   private step(delta: number): void {
-    this.clock += delta * 1000;
+    this.physicsTimeMs += delta * 1000;
     const body = this.cat.body;
     if (currentRun(this).status !== "playing") {
       body.setVelocity(0, 0).setAllowGravity(false);
@@ -130,7 +130,7 @@ export class StreetScene extends Phaser.Scene {
       // Arcade resets blocked.* once per frame, not per step: on a frame with two steps the flag is stale right
       // after a jump, so a body moving up is never on the ground.
       onGround: body.blocked.down && body.velocity.y >= 0,
-      time: this.clock,
+      time: this.physicsTimeMs,
     };
 
     if (this.climbSide !== 0) this.climb(input);
