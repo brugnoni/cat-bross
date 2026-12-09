@@ -4,6 +4,7 @@ import { StreetTile } from "./streetTiles";
 export const STREET_TILES_W = 120; // 1920 px, six screens wide
 export const STREET_TILES_H = Math.ceil(VIEW_H / TILE); // 12 rows; the lowest row sits partly below the 180 px view
 const GROUND_ROW = STREET_TILES_H - 2;
+const HUD_BAND = 18; // px from the top of the screen the HUD covers
 
 type Building = { col: number; width: number; height: number }; // in tiles
 // Anything 4 tiles or taller is above a full jump, so its roof needs climbing.
@@ -54,7 +55,8 @@ export function kibbleSpots(tiles: number[][]): [number, number][] {
     // A Kibble is 6 px wide, so check both columns its edges fall in.
     const cols = [Math.floor((x - 3) / TILE), Math.floor((x + 2) / TILE)];
     const top = tiles.findIndex((row) => cols.some((c) => row[c] !== StreetTile.empty)) * TILE;
-    spots.push([x, top - (x % 96 === 8 ? 40 : 8)]);
+    // High spots stay below the HUD band at the top of the screen.
+    spots.push([x, Math.max(HUD_BAND, top - (x % 96 === 8 ? 40 : 8))]);
   }
   return spots;
 }

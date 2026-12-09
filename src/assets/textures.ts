@@ -45,7 +45,6 @@ const GLYPHS: Record<string, string[]> = {
   V: ["w.w", "w.w", "w.w", "w.w", ".w."],
 };
 
-
 const PALETTE: Record<string, string> = {
   k: "#121218", // cat body
   o: "#3c3c55", // cat outline, keeps the black cat visible on the night sky
