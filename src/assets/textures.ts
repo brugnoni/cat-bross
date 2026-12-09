@@ -10,7 +10,9 @@ export const Tex = {
   catIdle: ["cat-idle-0", "cat-idle-1"],
   catWalk: ["cat-walk-0", "cat-walk-1", "cat-walk-2", "cat-walk-3"],
   catJump: "cat-jump",
-  ground: "ground",
+  streetTiles: "street-tiles",
+  catClimb: ["cat-climb-0", "cat-climb-1"],
+  goal: "goal",
   moon: "moon",
   skylineFar: "skyline-far",
   skylineNear: "skyline-near",
@@ -34,7 +36,20 @@ const GLYPHS: Record<string, string[]> = {
   "8": ["www", "w.w", "www", "w.w", "www"],
   "9": ["www", "w.w", "www", "..w", "www"],
   x: ["...", "w.w", ".w.", "w.w", "..."],
+  " ": ["...", "...", "...", "...", "..."],
+  C: ["www", "w..", "w..", "w..", "www"],
+  E: ["www", "w..", "ww.", "w..", "www"],
+  L: ["w..", "w..", "w..", "w..", "www"],
+  M: ["w.w", "www", "www", "w.w", "w.w"],
+  O: ["www", "w.w", "w.w", "w.w", "www"],
+  P: ["www", "w.w", "www", "w..", "w.."],
+  T: ["www", ".w.", ".w.", ".w.", ".w."],
+  V: ["w.w", "w.w", "w.w", "w.w", ".w."],
 };
+
+// Street tileset, one 16x16 tile per index: ground, building wall, roof, wall with drainpipe.
+export const StreetTile = { ground: 0, wall: 1, roof: 2, pipe: 3 } as const;
+export const CLIMBABLE_TILES: readonly number[] = [StreetTile.wall, StreetTile.roof, StreetTile.pipe];
 
 const PALETTE: Record<string, string> = {
   k: "#121218", // cat body
@@ -105,6 +120,24 @@ const JUMP = [
   "................",
 ];
 
+// Climbing, seen from the side with the wall on the right: paws reach up, legs alternate.
+const CLIMB_BODY = [
+  "..........o.....",
+  ".........oko....",
+  "......o.okyko...",
+  ".....okookkko...",
+  "......okkkkkoo..",
+  "......okkkkkkko.",
+  ".....okkkkkkko..",
+  ".....okkkkkkk...",
+  ".....okkkkkko...",
+  "....okkkkkkko...",
+];
+const CLIMB = [
+  [...CLIMB_BODY, "....okkkkkkkko..", "...oko...okkko..", "..oko.....oo....", "..o.............", "................", "................"],
+  [...CLIMB_BODY, "....okkkkkkkko..", "....okko..oko...", ".....oo...oko...", "...........o....", "................", "................"],
+];
+
 function drawPixels(scene: Phaser.Scene, key: string, rows: readonly string[]): void {
   const bad = rows.findIndex((r) => r.length !== rows[0].length);
   if (bad >= 0) throw new Error(`texture ${key}: row ${bad} is ${rows[bad].length} wide, expected ${rows[0].length}`);
@@ -148,12 +181,14 @@ function skyline(ctx: CanvasRenderingContext2D, w: number, h: number, body: stri
 }
 
 export function createTextures(scene: Phaser.Scene): void {
-  if (scene.textures.exists(Tex.ground)) return;
+  if (scene.textures.exists(Tex.streetTiles)) return;
   [IDLE_0, IDLE_1].forEach((rows, i) => drawPixels(scene, Tex.catIdle[i], rows));
   WALK.forEach((rows, i) => drawPixels(scene, Tex.catWalk[i], rows));
   drawPixels(scene, Tex.catJump, JUMP);
+  CLIMB.forEach((rows, i) => drawPixels(scene, Tex.catClimb[i], rows));
 
-  drawWith(scene, Tex.ground, TILE, TILE, (ctx) => {
+  drawWith(scene, Tex.streetTiles, TILE * 4, TILE, (ctx) => {
+    // ground
     ctx.fillStyle = "#2a2a3a";
     ctx.fillRect(0, 0, TILE, TILE);
     ctx.fillStyle = "#4a4a62"; // curb edge
@@ -163,6 +198,33 @@ export function createTextures(scene: Phaser.Scene): void {
     ctx.fillRect(7, 2, 1, 5);
     ctx.fillRect(3, 8, 1, 8);
     ctx.fillRect(11, 8, 1, 8);
+    // building wall, roof and pipe share the brick
+    for (let t = 1; t < 4; t++) {
+      const x0 = t * TILE;
+      ctx.fillStyle = "#2b1f33";
+      ctx.fillRect(x0, 0, TILE, TILE);
+      ctx.fillStyle = "#211827"; // mortar lines
+      for (let y = 3; y < TILE; y += 4) ctx.fillRect(x0, y, TILE, 1);
+      for (let y = 0; y < TILE; y += 4) ctx.fillRect(x0 + ((y / 4) % 2 ? 4 : 11), y, 1, 3);
+    }
+    ctx.fillStyle = "#c9a640"; // one lit window on the wall tile
+    ctx.fillRect(TILE + 5, 5, 4, 5);
+    ctx.fillStyle = "#5a4a66"; // roof ledge
+    ctx.fillRect(TILE * 2, 0, TILE, 3);
+    ctx.fillStyle = "#6a6a80"; // drainpipe with brackets
+    ctx.fillRect(TILE * 3 + 6, 0, 4, TILE);
+    ctx.fillStyle = "#8a8aa0";
+    ctx.fillRect(TILE * 3 + 5, 6, 6, 2);
+  });
+
+  drawWith(scene, Tex.goal, TILE, TILE, (ctx) => {
+    ctx.fillStyle = "#5a4a66"; // frame
+    ctx.fillRect(1, 0, 14, 16);
+    ctx.fillStyle = "#ffe066"; // warm light
+    ctx.fillRect(3, 2, 10, 12);
+    ctx.fillStyle = "#5a4a66"; // window cross
+    ctx.fillRect(7, 2, 2, 12);
+    ctx.fillRect(3, 7, 10, 2);
   });
 
   drawWith(scene, Tex.moon, 32, 32, (ctx) => {
