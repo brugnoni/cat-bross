@@ -14,14 +14,43 @@ export const Tex = {
   moon: "moon",
   skylineFar: "skyline-far",
   skylineNear: "skyline-near",
+  kibble: "kibble",
+  heart: "heart",
+  heartEmpty: "heart-empty",
+  lifeIcon: "life-icon",
+  glyph: (c: string) => `glyph-${c}`,
 } as const;
+
+// HUD font: 3x5 digits plus 'x'.
+const GLYPHS: Record<string, string[]> = {
+  "0": ["www", "w.w", "w.w", "w.w", "www"],
+  "1": [".w.", "ww.", ".w.", ".w.", "www"],
+  "2": ["www", "..w", "www", "w..", "www"],
+  "3": ["www", "..w", ".ww", "..w", "www"],
+  "4": ["w.w", "w.w", "www", "..w", "..w"],
+  "5": ["www", "w..", "www", "..w", "www"],
+  "6": ["www", "w..", "www", "w.w", "www"],
+  "7": ["www", "..w", ".w.", ".w.", ".w."],
+  "8": ["www", "w.w", "www", "w.w", "www"],
+  "9": ["www", "w.w", "www", "..w", "www"],
+  x: ["...", "w.w", ".w.", "w.w", "..."],
+};
 
 const PALETTE: Record<string, string> = {
   k: "#121218", // cat body
   o: "#3c3c55", // cat outline, keeps the black cat visible on the night sky
   y: "#ffd400", // eyes
   p: "#e07a9a", // nose
+  w: "#f4f1d0", // HUD text
+  r: "#e23b4a", // heart
+  g: "#4a4a62", // empty heart
+  b: "#b87333", // kibble
+  B: "#6b3c18", // kibble shade
 };
+
+const KIBBLE = ["..bb..", ".bbbb.", "bbbbbB", "bbbbBB", ".bBBB.", "..BB.."];
+const HEART = [".r.r.", "rrrrr", "rrrrr", ".rrr.", "..r.."];
+const LIFE_ICON = ["o...o", "ok.ko", "okkko", "kykyk", "okkko", ".ooo."];
 
 // Cat frames, 16x16, facing right. '.' is transparent.
 const CAT_HEAD = [
@@ -144,6 +173,12 @@ export function createTextures(scene: Phaser.Scene): void {
     ctx.fillRect(19, 18, 5, 4);
     ctx.fillRect(14, 23, 3, 2);
   });
+
+  drawPixels(scene, Tex.kibble, KIBBLE);
+  drawPixels(scene, Tex.heart, HEART);
+  drawPixels(scene, Tex.heartEmpty, HEART.map((row) => row.replaceAll("r", "g")));
+  drawPixels(scene, Tex.lifeIcon, LIFE_ICON);
+  for (const [c, rows] of Object.entries(GLYPHS)) drawPixels(scene, Tex.glyph(c), rows);
 
   drawWith(scene, Tex.skylineFar, 256, 120, (ctx) => skyline(ctx, 256, 120, "#141a3d", "#3a4070", 1));
   drawWith(scene, Tex.skylineNear, 256, 100, (ctx) => skyline(ctx, 256, 100, "#0a0d22", "#c9a640", 3));

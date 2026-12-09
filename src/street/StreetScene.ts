@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { createTextures, Tex, TILE, VIEW_H, VIEW_W } from "../assets/textures";
+import { dispatch, RUN_KEY, startRun } from "../run/runRegistry";
 
 const STREET_TILES_W = 120; // 1920 px, six screens wide
 const STREET_TILES_H = Math.ceil(VIEW_H / TILE); // 12 rows; the lowest row sits partly below the 180 px view
@@ -18,6 +19,19 @@ function streetTiles(): number[][] {
   for (const [x, h] of [[14, 1], [22, 2], [23, 2], [40, 1], [41, 2], [42, 3], [70, 2], [90, 1]])
     for (let y = ground - h; y < ground; y++) rows[y][x] = 0;
   return rows;
+}
+
+// shortcut: Kibble in a few rows along the placeholder ground; ticket #4 places it with the real layout.
+// Each spot sits above the highest solid tile in its column, so none ends up inside a step.
+function kibbleSpots(tiles: number[][]): [number, number][] {
+  const spots: [number, number][] = [];
+  for (let x = 80; x < STREET_TILES_W * TILE - 40; x += 24) {
+    // A Kibble is 6 px wide, so check both columns its edges fall in.
+    const cols = [Math.floor((x - 3) / TILE), Math.floor((x + 2) / TILE)];
+    const top = tiles.findIndex((row) => cols.some((c) => row[c] !== -1)) * TILE;
+    spots.push([x, top - (x % 96 === 8 ? 40 : 8)]);
+  }
+  return spots;
 }
 
 // "walk" rather than "run": Run is the glossary term for a play-through.
@@ -51,7 +65,8 @@ export class StreetScene extends Phaser.Scene {
     this.far = this.add.tileSprite(0, VIEW_H - 120, VIEW_W, 120, Tex.skylineFar).setOrigin(0).setScrollFactor(0);
     this.near = this.add.tileSprite(0, VIEW_H - 100 - TILE, VIEW_W, 100, Tex.skylineNear).setOrigin(0).setScrollFactor(0);
 
-    const map = this.make.tilemap({ data: streetTiles(), tileWidth: TILE, tileHeight: TILE });
+    const tileData = streetTiles();
+    const map = this.make.tilemap({ data: tileData, tileWidth: TILE, tileHeight: TILE });
     const tiles = map.addTilesetImage(Tex.ground);
     if (!tiles) throw new Error("street: ground tileset missing");
     const layer = map.createLayer(0, tiles);
@@ -63,6 +78,17 @@ export class StreetScene extends Phaser.Scene {
     this.cat.setCollideWorldBounds(true);
     this.physics.add.collider(this.cat, layer);
     this.cameras.main.startFollow(this.cat, true, 0.12, 0.12);
+
+    const kibble = this.physics.add.staticGroup();
+    for (const [x, y] of kibbleSpots(tileData)) kibble.create(x, y, Tex.kibble);
+    this.physics.add.overlap(this.cat, kibble, (_cat, k) => {
+      (k as Phaser.Physics.Arcade.Sprite).disableBody(true, true);
+      dispatch(this, { type: "kibbleCollected" });
+    });
+
+    // shortcut: the Run starts with the first Street zone; ticket #7 moves it to the title screen.
+    if (!this.registry.has(RUN_KEY)) startRun(this);
+    if (!this.scene.isActive("hud")) this.scene.launch("hud");
 
     const kb = this.input.keyboard;
     if (!kb) throw new Error("street: keyboard input unavailable");

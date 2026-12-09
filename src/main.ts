@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { VIEW_H, VIEW_W } from "./assets/textures";
+import { HudScene } from "./hud/HudScene";
 import { StreetScene } from "./street/StreetScene";
 
 const game = new Phaser.Game({
@@ -10,7 +11,7 @@ const game = new Phaser.Game({
   pixelArt: true,
   backgroundColor: "#0b1030",
   physics: { default: "arcade" },
-  scene: [StreetScene],
+  scene: [StreetScene, HudScene],
 });
 
 // Dev-only handle so play checks can drive and inspect the game from the console.

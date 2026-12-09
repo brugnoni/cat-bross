@@ -23,4 +23,6 @@ Write an ADR (`docs/adr/`) only when a decision is hard to reverse, surprising w
 - **Asset factory** draws every texture in code; scenes refer to art only by its texture keys, so drawn sprite sheets can replace it without touching scenes.
 - **Scenes** (Phaser) turn input and collisions into behavior on screen and hold no game rule that a test needs; pure rules go in plain modules with no Phaser import (ADR 0001).
 - The game renders at 320×180 and scales to fit the window (FIT), chosen by the author over a fixed ×4 zoom: it fills any screen, at the cost of slightly uneven pixel sizes.
+- The one **Run** state lives in the game registry; scenes change it only by dispatching **Run** events, and the **HUD** redraws when it changes.
+- The **HUD** text uses a 3x5 pixel font from the asset factory, not Phaser text, so it stays crisp.
 - In dev builds the game is exposed as `window.game`, so play checks can step frames and read state from the console.
