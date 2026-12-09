@@ -1,0 +1,150 @@
+import Phaser from "phaser";
+
+// The one place that draws art. Swap this file for loaded sprite sheets later; scenes only use the keys below.
+
+export const TILE = 16;
+export const VIEW_W = 320;
+export const VIEW_H = 180;
+
+export const Tex = {
+  catIdle: ["cat-idle-0", "cat-idle-1"],
+  catWalk: ["cat-walk-0", "cat-walk-1", "cat-walk-2", "cat-walk-3"],
+  catJump: "cat-jump",
+  ground: "ground",
+  moon: "moon",
+  skylineFar: "skyline-far",
+  skylineNear: "skyline-near",
+} as const;
+
+const PALETTE: Record<string, string> = {
+  k: "#121218", // cat body
+  o: "#3c3c55", // cat outline, keeps the black cat visible on the night sky
+  y: "#ffd400", // eyes
+  p: "#e07a9a", // nose
+};
+
+// Cat frames, 16x16, facing right. '.' is transparent.
+const CAT_HEAD = [
+  "................",
+  "................",
+  "..........o...o.",
+  ".........oko.oko",
+  ".........okkokko",
+  ".........okkkkko",
+  "........okykkyko",
+  "........okkkkpko",
+  ".o.....oookkkko.",
+];
+const CAT_SIT_TAIL = ".ko....okkkkkko.";
+
+const IDLE_0 = [
+  ...CAT_HEAD,
+  CAT_SIT_TAIL,
+  ".ko...okkkkkkko.",
+  "..ko.okkkkkkko..",
+  "..okokkkkkkkko..",
+  "...okkkkkkkkko..",
+  "....okkoookko...",
+  "....oo....oo....",
+];
+// Tail flick for the idle loop.
+const IDLE_1 = [...IDLE_0.slice(0, 8), "o......oookkkko.", "ko.....okkkkkko.", ...IDLE_0.slice(10)];
+
+const WALK_BODY = [
+  "o......oookkkko.",
+  ".ooooookkkkkkko.",
+  "..okkkkkkkkkkko.",
+  "..okkkkkkkkkko..",
+  "..okkkkkkkkko...",
+];
+const WALK_LEGS = [
+  ["..oko.....oko...", "..oo......oo....", "................"],
+  [".oko.......oko..", ".oo.........oo..", "................"],
+  ["...okko..okko...", "....oo....oo....", "................"],
+  ["..oko......oko..", "..oo.......oo...", "................"],
+];
+const WALK = WALK_LEGS.map((legs) => [...CAT_HEAD.slice(0, 8), ...WALK_BODY, ...legs]);
+const JUMP = [
+  ...CAT_HEAD.slice(0, 8),
+  "o......oookkkko.",
+  ".oooooookkkkkko.",
+  "...okkkkkkkkkko.",
+  "..okokkkkkkkko..",
+  ".oko.okkkkkoko..",
+  ".oo...oo...oko..",
+  "............oo..",
+  "................",
+];
+
+function drawPixels(scene: Phaser.Scene, key: string, rows: readonly string[]): void {
+  const bad = rows.findIndex((r) => r.length !== rows[0].length);
+  if (bad >= 0) throw new Error(`texture ${key}: row ${bad} is ${rows[bad].length} wide, expected ${rows[0].length}`);
+  const canvas = scene.textures.createCanvas(key, rows[0].length, rows.length);
+  if (!canvas) throw new Error(`could not create texture ${key}`);
+  const ctx = canvas.getContext();
+  rows.forEach((row, y) =>
+    [...row].forEach((c, x) => {
+      if (c === ".") return;
+      const color = PALETTE[c];
+      if (!color) throw new Error(`texture ${key}: unknown pixel '${c}' at ${x},${y}`);
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, 1, 1);
+    }),
+  );
+  canvas.refresh();
+}
+
+function drawWith(scene: Phaser.Scene, key: string, w: number, h: number, paint: (ctx: CanvasRenderingContext2D) => void): void {
+  const canvas = scene.textures.createCanvas(key, w, h);
+  if (!canvas) throw new Error(`could not create texture ${key}`);
+  paint(canvas.getContext());
+  canvas.refresh();
+}
+
+// Deterministic building heights so the skyline looks the same every run.
+function skyline(ctx: CanvasRenderingContext2D, w: number, h: number, body: string, windowColor: string, seed: number): void {
+  let x = 0;
+  let i = seed;
+  while (x < w) {
+    const bw = 18 + ((i * 7) % 4) * 6;
+    const bh = Math.floor(h * 0.35) + ((i * 13) % 5) * Math.floor(h * 0.12);
+    ctx.fillStyle = body;
+    ctx.fillRect(x, h - bh, bw - 2, bh);
+    ctx.fillStyle = windowColor;
+    for (let wy = h - bh + 4; wy < h - 4; wy += 6)
+      for (let wx = x + 3; wx < x + bw - 5; wx += 5) if ((wx * 3 + wy * 5 + i) % 7 === 0) ctx.fillRect(wx, wy, 2, 2);
+    x += bw;
+    i++;
+  }
+}
+
+export function createTextures(scene: Phaser.Scene): void {
+  if (scene.textures.exists(Tex.ground)) return;
+  [IDLE_0, IDLE_1].forEach((rows, i) => drawPixels(scene, Tex.catIdle[i], rows));
+  WALK.forEach((rows, i) => drawPixels(scene, Tex.catWalk[i], rows));
+  drawPixels(scene, Tex.catJump, JUMP);
+
+  drawWith(scene, Tex.ground, TILE, TILE, (ctx) => {
+    ctx.fillStyle = "#2a2a3a";
+    ctx.fillRect(0, 0, TILE, TILE);
+    ctx.fillStyle = "#4a4a62"; // curb edge
+    ctx.fillRect(0, 0, TILE, 2);
+    ctx.fillStyle = "#22222f"; // paving cracks
+    ctx.fillRect(0, 7, TILE, 1);
+    ctx.fillRect(7, 2, 1, 5);
+    ctx.fillRect(3, 8, 1, 8);
+    ctx.fillRect(11, 8, 1, 8);
+  });
+
+  drawWith(scene, Tex.moon, 32, 32, (ctx) => {
+    ctx.fillStyle = "#f4f1d0"; // pixel disc, no anti-aliased edge
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) if ((x - 15.5) ** 2 + (y - 15.5) ** 2 <= 15 ** 2) ctx.fillRect(x, y, 1, 1);
+    ctx.fillStyle = "#d8d4ad"; // craters
+    ctx.fillRect(9, 10, 4, 3);
+    ctx.fillRect(19, 18, 5, 4);
+    ctx.fillRect(14, 23, 3, 2);
+  });
+
+  drawWith(scene, Tex.skylineFar, 256, 120, (ctx) => skyline(ctx, 256, 120, "#141a3d", "#3a4070", 1));
+  drawWith(scene, Tex.skylineNear, 256, 100, (ctx) => skyline(ctx, 256, 100, "#0a0d22", "#c9a640", 3));
+}
