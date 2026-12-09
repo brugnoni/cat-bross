@@ -3,10 +3,12 @@ import Phaser from "phaser";
 // The one place that draws art. Swap this file for loaded sprite sheets later; scenes only use the keys below.
 
 export const TILE = 16;
+export const VIEW_W = 320;
+export const VIEW_H = 180;
 
 export const Tex = {
   catIdle: ["cat-idle-0", "cat-idle-1"],
-  catRun: ["cat-run-0", "cat-run-1", "cat-run-2", "cat-run-3"],
+  catWalk: ["cat-walk-0", "cat-walk-1", "cat-walk-2", "cat-walk-3"],
   catJump: "cat-jump",
   ground: "ground",
   moon: "moon",
@@ -48,20 +50,20 @@ const IDLE_0 = [
 // Tail flick for the idle loop.
 const IDLE_1 = [...IDLE_0.slice(0, 8), "o......oookkkko.", "ko.....okkkkkko.", ...IDLE_0.slice(10)];
 
-const RUN_BODY = [
+const WALK_BODY = [
   "o......oookkkko.",
   ".ooooookkkkkkko.",
   "..okkkkkkkkkkko.",
   "..okkkkkkkkkko..",
   "..okkkkkkkkko...",
 ];
-const RUN_LEGS = [
+const WALK_LEGS = [
   ["..oko.....oko...", "..oo......oo....", "................"],
   [".oko.......oko..", ".oo.........oo..", "................"],
   ["...okko..okko...", "....oo....oo....", "................"],
   ["..oko......oko..", "..oo.......oo...", "................"],
 ];
-const RUN = RUN_LEGS.map((legs) => [...CAT_HEAD.slice(0, 8), ...RUN_BODY, ...legs]);
+const WALK = WALK_LEGS.map((legs) => [...CAT_HEAD.slice(0, 8), ...WALK_BODY, ...legs]);
 const JUMP = [
   ...CAT_HEAD.slice(0, 8),
   "o......oookkkko.",
@@ -119,7 +121,7 @@ function skyline(ctx: CanvasRenderingContext2D, w: number, h: number, body: stri
 export function createTextures(scene: Phaser.Scene): void {
   if (scene.textures.exists(Tex.ground)) return;
   [IDLE_0, IDLE_1].forEach((rows, i) => drawPixels(scene, Tex.catIdle[i], rows));
-  RUN.forEach((rows, i) => drawPixels(scene, Tex.catRun[i], rows));
+  WALK.forEach((rows, i) => drawPixels(scene, Tex.catWalk[i], rows));
   drawPixels(scene, Tex.catJump, JUMP);
 
   drawWith(scene, Tex.ground, TILE, TILE, (ctx) => {
@@ -135,10 +137,8 @@ export function createTextures(scene: Phaser.Scene): void {
   });
 
   drawWith(scene, Tex.moon, 32, 32, (ctx) => {
-    ctx.fillStyle = "#f4f1d0";
-    ctx.beginPath();
-    ctx.arc(16, 16, 15, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = "#f4f1d0"; // pixel disc, no anti-aliased edge
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) if ((x - 15.5) ** 2 + (y - 15.5) ** 2 <= 15 ** 2) ctx.fillRect(x, y, 1, 1);
     ctx.fillStyle = "#d8d4ad"; // craters
     ctx.fillRect(9, 10, 4, 3);
     ctx.fillRect(19, 18, 5, 4);

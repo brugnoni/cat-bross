@@ -20,10 +20,6 @@ Write an ADR (`docs/adr/`) only when a decision is hard to reverse, surprising w
 
 ## This project
 
-<!--
-Fill in as it appears:
-- Modules, what each owns, and the allowed direction of imports.
-- Where state lives and who may write it.
-- External systems.
-Leave out anything a directory listing already shows.
--->
+- **Asset factory** draws every texture in code; scenes refer to art only by its texture keys, so drawn sprite sheets can replace it without touching scenes.
+- **Scenes** (Phaser) turn input and collisions into behavior on screen and hold no game rule that a test needs; pure rules go in plain modules with no Phaser import (ADR 0001).
+- In dev builds the game is exposed as `window.game`, so play checks can step frames and read state from the console.

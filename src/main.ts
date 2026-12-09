@@ -1,10 +1,11 @@
 import Phaser from "phaser";
+import { VIEW_H, VIEW_W } from "./assets/textures";
 import { StreetScene } from "./street/StreetScene";
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
-  width: 320,
-  height: 180,
+  width: VIEW_W,
+  height: VIEW_H,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   pixelArt: true,
   backgroundColor: "#0b1030",

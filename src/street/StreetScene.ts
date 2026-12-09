@@ -1,26 +1,27 @@
 import Phaser from "phaser";
-import { createTextures, Tex, TILE } from "../assets/textures";
+import { createTextures, Tex, TILE, VIEW_H, VIEW_W } from "../assets/textures";
 
-const VIEW_W = 320;
-const VIEW_H = 180;
-const LEVEL_TILES_W = 120; // 1920 px, six screens wide
-const LEVEL_TILES_H = Math.ceil(VIEW_H / TILE); // 12 rows; the lowest row sits partly below the 180 px view
+const STREET_TILES_W = 120; // 1920 px, six screens wide
+const STREET_TILES_H = Math.ceil(VIEW_H / TILE); // 12 rows; the lowest row sits partly below the 180 px view
 
 const GRAVITY = 700;
-const RUN_SPEED = 90;
+const WALK_SPEED = 90;
 const JUMP_SPEED = 280;
 const JUMP_CUT_SPEED = 90; // releasing jump early caps the rise here: tap = short hop
 
 // shortcut: placeholder ground with a few steps to test jumping; ticket #4 replaces it with the real Street zone layout.
 function streetTiles(): number[][] {
-  const rows = Array.from({ length: LEVEL_TILES_H }, () => Array<number>(LEVEL_TILES_W).fill(-1));
-  const ground = LEVEL_TILES_H - 2;
+  const rows = Array.from({ length: STREET_TILES_H }, () => Array<number>(STREET_TILES_W).fill(-1));
+  const ground = STREET_TILES_H - 2;
   rows[ground].fill(0);
   rows[ground + 1].fill(0);
   for (const [x, h] of [[14, 1], [22, 2], [23, 2], [40, 1], [41, 2], [42, 3], [70, 2], [90, 1]])
     for (let y = ground - h; y < ground; y++) rows[y][x] = 0;
   return rows;
 }
+
+// "walk" rather than "run": Run is the glossary term for a play-through.
+const Anim = { idle: "cat-idle", walk: "cat-walk", jump: "cat-jump-anim" } as const;
 
 export class StreetScene extends Phaser.Scene {
   private cat!: Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
@@ -40,7 +41,7 @@ export class StreetScene extends Phaser.Scene {
     createTextures(this);
     this.createAnimations();
 
-    const worldW = LEVEL_TILES_W * TILE;
+    const worldW = STREET_TILES_W * TILE;
     this.physics.world.setBounds(0, 0, worldW, VIEW_H + TILE * 4);
     this.cameras.main.setBounds(0, 0, worldW, VIEW_H).setRoundPixels(true);
 
@@ -56,7 +57,7 @@ export class StreetScene extends Phaser.Scene {
     layer.setCollisionByExclusion([-1]);
 
     this.cat = this.physics.add.sprite(40, VIEW_H - TILE * 3, Tex.catIdle[0]);
-    this.cat.body.setGravityY(GRAVITY).setSize(10, 10).setOffset(4, 6);
+    this.cat.body.setGravityY(GRAVITY).setSize(10, 10).setOffset(3, 6); // centred, so flipping the sprite keeps the hitbox under the drawn cat
     this.cat.setCollideWorldBounds(true);
     this.physics.add.collider(this.cat, layer);
     this.cameras.main.startFollow(this.cat, true, 0.12, 0.12);
@@ -77,14 +78,16 @@ export class StreetScene extends Phaser.Scene {
     const onGround = body.blocked.down;
 
     const dir = (down(this.keys.right) ? 1 : 0) - (down(this.keys.left) ? 1 : 0);
-    body.setVelocityX(dir * RUN_SPEED);
+    body.setVelocityX(dir * WALK_SPEED);
     if (dir !== 0) this.cat.setFlipX(dir < 0);
 
-    if (onGround && this.keys.jump.some((k) => Phaser.Input.Keyboard.JustDown(k))) body.setVelocityY(-JUMP_SPEED);
+    // Read the press every frame so a press made midair is consumed, not replayed on landing.
+    const jumpPressed = this.keys.jump.some((k) => Phaser.Input.Keyboard.JustDown(k));
+    if (onGround && jumpPressed) body.setVelocityY(-JUMP_SPEED);
     if (!down(this.keys.jump) && body.velocity.y < -JUMP_CUT_SPEED) body.setVelocityY(-JUMP_CUT_SPEED);
 
-    if (!onGround) this.cat.anims.play("cat-jump", true);
-    else this.cat.anims.play(dir === 0 ? "cat-idle" : "cat-run", true);
+    if (!onGround) this.cat.anims.play(Anim.jump, true);
+    else this.cat.anims.play(dir === 0 ? Anim.idle : Anim.walk, true);
 
     const scrollX = this.cameras.main.scrollX;
     this.far.tilePositionX = scrollX * 0.2;
@@ -92,9 +95,9 @@ export class StreetScene extends Phaser.Scene {
   }
 
   private createAnimations(): void {
-    if (this.anims.exists("cat-idle")) return;
-    this.anims.create({ key: "cat-idle", frames: Tex.catIdle.map((key) => ({ key })), frameRate: 2, repeat: -1 });
-    this.anims.create({ key: "cat-run", frames: Tex.catRun.map((key) => ({ key })), frameRate: 12, repeat: -1 });
-    this.anims.create({ key: "cat-jump", frames: [{ key: Tex.catJump }] });
+    if (this.anims.exists(Anim.idle)) return;
+    this.anims.create({ key: Anim.idle, frames: Tex.catIdle.map((key) => ({ key })), frameRate: 2, repeat: -1 });
+    this.anims.create({ key: Anim.walk, frames: Tex.catWalk.map((key) => ({ key })), frameRate: 12, repeat: -1 });
+    this.anims.create({ key: Anim.jump, frames: [{ key: Tex.catJump }] });
   }
 }
