@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { createTextures, Tex, TILE, VIEW_H, VIEW_W } from "../assets/textures";
+import { dispatch, startRun } from "../run/runRegistry";
 
 const STREET_TILES_W = 120; // 1920 px, six screens wide
 const STREET_TILES_H = Math.ceil(VIEW_H / TILE); // 12 rows; the lowest row sits partly below the 180 px view
@@ -18,6 +19,14 @@ function streetTiles(): number[][] {
   for (const [x, h] of [[14, 1], [22, 2], [23, 2], [40, 1], [41, 2], [42, 3], [70, 2], [90, 1]])
     for (let y = ground - h; y < ground; y++) rows[y][x] = 0;
   return rows;
+}
+
+// shortcut: Kibble in a few rows along the placeholder ground; ticket #4 places it with the real layout.
+function kibbleSpots(): [number, number][] {
+  const groundTop = (STREET_TILES_H - 2) * TILE;
+  const spots: [number, number][] = [];
+  for (let x = 80; x < STREET_TILES_W * TILE - 40; x += 24) spots.push([x, groundTop - (x % 96 === 8 ? 40 : 8)]);
+  return spots;
 }
 
 // "walk" rather than "run": Run is the glossary term for a play-through.
@@ -63,6 +72,16 @@ export class StreetScene extends Phaser.Scene {
     this.cat.setCollideWorldBounds(true);
     this.physics.add.collider(this.cat, layer);
     this.cameras.main.startFollow(this.cat, true, 0.12, 0.12);
+
+    const kibble = this.physics.add.staticGroup();
+    for (const [x, y] of kibbleSpots()) kibble.create(x, y, Tex.kibble);
+    this.physics.add.overlap(this.cat, kibble, (_cat, k) => {
+      (k as Phaser.Physics.Arcade.Sprite).destroy();
+      dispatch(this, { type: "kibbleCollected" });
+    });
+
+    startRun(this);
+    this.scene.launch("hud");
 
     const kb = this.input.keyboard;
     if (!kb) throw new Error("street: keyboard input unavailable");
