@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { VIEW_H, VIEW_W } from "./assets/textures";
+import { VIEW_H, VIEW_W } from "./view";
 import { HudScene } from "./hud/HudScene";
 import { StreetScene } from "./street/StreetScene";
 

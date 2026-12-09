@@ -1,5 +1,6 @@
 import Phaser from "phaser";
-import { Tex, VIEW_H, VIEW_W } from "../assets/textures";
+import { Tex } from "../assets/textures";
+import { VIEW_H, VIEW_W } from "../view";
 import { MAX_HEARTS, type RunState } from "../run/run";
 import { currentRun, RUN_KEY } from "../run/runRegistry";
 

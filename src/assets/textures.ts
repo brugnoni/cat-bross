@@ -2,9 +2,7 @@ import Phaser from "phaser";
 
 // The one place that draws art. Swap this file for loaded sprite sheets later; scenes only use the keys below.
 
-export const TILE = 16;
-export const VIEW_W = 320;
-export const VIEW_H = 180;
+import { TILE } from "../view";
 
 export const Tex = {
   catIdle: ["cat-idle-0", "cat-idle-1"],
@@ -47,9 +45,6 @@ const GLYPHS: Record<string, string[]> = {
   V: ["w.w", "w.w", "w.w", "w.w", ".w."],
 };
 
-// Street tileset, one 16x16 tile per index: ground, building wall, roof, wall with drainpipe.
-export const StreetTile = { ground: 0, wall: 1, roof: 2, pipe: 3 } as const;
-export const CLIMBABLE_TILES: readonly number[] = [StreetTile.wall, StreetTile.roof, StreetTile.pipe];
 
 const PALETTE: Record<string, string> = {
   k: "#121218", // cat body
@@ -188,6 +183,7 @@ export function createTextures(scene: Phaser.Scene): void {
   CLIMB.forEach((rows, i) => drawPixels(scene, Tex.catClimb[i], rows));
 
   drawWith(scene, Tex.streetTiles, TILE * 4, TILE, (ctx) => {
+    // Tile order matches StreetTile: ground, wall, roof, pipe.
     // ground
     ctx.fillStyle = "#2a2a3a";
     ctx.fillRect(0, 0, TILE, TILE);

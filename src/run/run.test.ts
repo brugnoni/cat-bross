@@ -34,5 +34,6 @@ describe("Run", () => {
   it("ignores every event once the Level is complete", () => {
     const done = applyEvent(collectKibble(newRun(), 2), { type: "goalReached" });
     expect(collectKibble(done, 5)).toEqual(done);
+    expect(applyEvent(done, { type: "goalReached" })).toBe(done);
   });
 });
