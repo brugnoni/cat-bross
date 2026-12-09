@@ -55,7 +55,7 @@ export function kibbleSpots(tiles: number[][]): [number, number][] {
     // Check the Kibble's column and one on each side, so it never sits against the face of a taller column
     // where the Cat would hit the wall before touching it (#16).
     const col = Math.floor(x / TILE);
-    const cols = [col - 1, col, col + 1];
+    const cols = [col - 1, col, col + 1].filter((c) => c >= 0 && c < STREET_TILES_W);
     const top = tiles.findIndex((row) => cols.some((c) => row[c] !== StreetTile.empty)) * TILE;
     // High spots stay below the HUD band at the top of the screen.
     spots.push([x, Math.max(HUD_BAND, top - (x % 96 === 8 ? 40 : 8))]);

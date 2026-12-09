@@ -96,7 +96,7 @@ export class StreetScene extends Phaser.Scene {
       jump: [kb.addKey(K.SPACE)],
     };
 
-    // The Cat's logic runs once per physics step, right after collisions, so ground and wall flags are always fresh.
+    // The Cat's logic runs once per physics step, right after collisions (flags can still carry over on multi-step frames, see onGround).
     // Running it from update() instead ties it to the monitor's refresh rate (see #16).
     // The physics plugin drops its world reference on shutdown, so keep our own to unsubscribe.
     const world = this.physics.world;
