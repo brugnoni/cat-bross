@@ -1,9 +1,11 @@
 import Phaser from "phaser";
-import { GLYPH_W, Tex } from "../assets/textures";
+import { Tex } from "../assets/textures";
 import { MAX_HEARTS, type RunState } from "../run/run";
 import { currentRun, RUN_KEY } from "../run/runRegistry";
 
 const MARGIN = 4;
+const GAP = 1; // between images inside a group
+const GROUP_GAP = 4; // between hearts, lives and kibble
 
 // Overlay drawn on top of the zone scenes; it only reads the Run state.
 export class HudScene extends Phaser.Scene {
@@ -24,22 +26,22 @@ export class HudScene extends Phaser.Scene {
   private draw(run: RunState): void {
     this.layer.removeAll(true);
     let x = 0;
-    for (let i = 0; i < MAX_HEARTS; i++, x += 7) this.layer.add(this.add.image(x, 0, i < run.hearts ? Tex.heart : Tex.heartEmpty).setOrigin(0));
-    x += 4;
-    x = this.icon(Tex.lifeIcon, x, run.lives);
-    x += 4;
-    this.icon(Tex.kibble, x, run.kibble);
+    for (let i = 0; i < MAX_HEARTS; i++) x = this.place(i < run.hearts ? Tex.heart : Tex.heartEmpty, x, 0) + GAP;
+    x = this.counter(Tex.lifeIcon, x + GROUP_GAP, run.lives);
+    this.counter(Tex.kibble, x + GROUP_GAP, run.kibble);
+  }
+
+  // Adds an image with its top-left at (x, y); returns the x just past it.
+  private place(texture: string, x: number, y: number): number {
+    const img = this.add.image(x, y, texture).setOrigin(0);
+    this.layer.add(img);
+    return x + img.width;
   }
 
   // Icon followed by "x<count>"; returns the x after it.
-  private icon(texture: string, x: number, count: number): number {
-    const img = this.add.image(x, 0, texture).setOrigin(0);
-    this.layer.add(img);
-    x += img.width + 1;
-    for (const c of `x${count}`) {
-      this.layer.add(this.add.image(x, 1, Tex.glyph(c)).setOrigin(0));
-      x += GLYPH_W + 1;
-    }
+  private counter(icon: string, x: number, count: number): number {
+    x = this.place(icon, x, 0) + GAP;
+    for (const c of `x${count}`) x = this.place(Tex.glyph(c), x, 1) + GAP;
     return x;
   }
 }

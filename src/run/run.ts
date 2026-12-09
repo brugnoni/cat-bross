@@ -16,7 +16,18 @@ export function newRun(): RunState {
   return { hearts: MAX_HEARTS, lives: START_LIVES, kibble: 0 };
 }
 
-export function applyEvent(state: RunState, _event: RunEvent): RunState {
-  const kibble = state.kibble + 1;
-  return { ...state, kibble, lives: kibble % KIBBLE_PER_LIFE === 0 ? state.lives + 1 : state.lives };
+export function applyEvent(state: RunState, event: RunEvent): RunState {
+  switch (event.type) {
+    case "kibbleCollected": {
+      const kibble = state.kibble + 1;
+      return { ...state, kibble, lives: kibble % KIBBLE_PER_LIFE === 0 ? state.lives + 1 : state.lives };
+    }
+    default:
+      return assertNever(event.type);
+  }
+}
+
+// A new event type that is not handled above fails the type check here.
+function assertNever(type: never): never {
+  throw new Error(`unhandled Run event: ${String(type)}`);
 }

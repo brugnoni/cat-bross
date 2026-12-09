@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { createTextures, Tex, TILE, VIEW_H, VIEW_W } from "../assets/textures";
-import { dispatch, startRun } from "../run/runRegistry";
+import { dispatch, RUN_KEY, startRun } from "../run/runRegistry";
 
 const STREET_TILES_W = 120; // 1920 px, six screens wide
 const STREET_TILES_H = Math.ceil(VIEW_H / TILE); // 12 rows; the lowest row sits partly below the 180 px view
@@ -80,8 +80,9 @@ export class StreetScene extends Phaser.Scene {
       dispatch(this, { type: "kibbleCollected" });
     });
 
-    startRun(this);
-    this.scene.launch("hud");
+    // shortcut: the Run starts with the first Street zone; ticket #7 moves it to the title screen.
+    if (!this.registry.has(RUN_KEY)) startRun(this);
+    if (!this.scene.isActive("hud")) this.scene.launch("hud");
 
     const kb = this.input.keyboard;
     if (!kb) throw new Error("street: keyboard input unavailable");

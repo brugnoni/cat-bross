@@ -22,7 +22,6 @@ export const Tex = {
 } as const;
 
 // HUD font: 3x5 digits plus 'x'.
-export const GLYPH_W = 3;
 const GLYPHS: Record<string, string[]> = {
   "0": ["www", "w.w", "w.w", "w.w", "www"],
   "1": [".w.", "ww.", ".w.", ".w.", "www"],
