@@ -1,0 +1,100 @@
+import Phaser from "phaser";
+import { createTextures, Tex, TILE } from "../assets/textures";
+
+const VIEW_W = 320;
+const VIEW_H = 180;
+const LEVEL_TILES_W = 120; // 1920 px, six screens wide
+const LEVEL_TILES_H = Math.ceil(VIEW_H / TILE); // 12 rows; the lowest row sits partly below the 180 px view
+
+const GRAVITY = 700;
+const RUN_SPEED = 90;
+const JUMP_SPEED = 280;
+const JUMP_CUT_SPEED = 90; // releasing jump early caps the rise here: tap = short hop
+
+// shortcut: placeholder ground with a few steps to test jumping; ticket #4 replaces it with the real Street zone layout.
+function streetTiles(): number[][] {
+  const rows = Array.from({ length: LEVEL_TILES_H }, () => Array<number>(LEVEL_TILES_W).fill(-1));
+  const ground = LEVEL_TILES_H - 2;
+  rows[ground].fill(0);
+  rows[ground + 1].fill(0);
+  for (const [x, h] of [[14, 1], [22, 2], [23, 2], [40, 1], [41, 2], [42, 3], [70, 2], [90, 1]])
+    for (let y = ground - h; y < ground; y++) rows[y][x] = 0;
+  return rows;
+}
+
+export class StreetScene extends Phaser.Scene {
+  private cat!: Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
+  private keys!: {
+    left: Phaser.Input.Keyboard.Key[];
+    right: Phaser.Input.Keyboard.Key[];
+    jump: Phaser.Input.Keyboard.Key[];
+  };
+  private far!: Phaser.GameObjects.TileSprite;
+  private near!: Phaser.GameObjects.TileSprite;
+
+  constructor() {
+    super("street");
+  }
+
+  create(): void {
+    createTextures(this);
+    this.createAnimations();
+
+    const worldW = LEVEL_TILES_W * TILE;
+    this.physics.world.setBounds(0, 0, worldW, VIEW_H + TILE * 4);
+    this.cameras.main.setBounds(0, 0, worldW, VIEW_H).setRoundPixels(true);
+
+    this.add.image(250, 34, Tex.moon).setScrollFactor(0.05);
+    this.far = this.add.tileSprite(0, VIEW_H - 120, VIEW_W, 120, Tex.skylineFar).setOrigin(0).setScrollFactor(0);
+    this.near = this.add.tileSprite(0, VIEW_H - 100 - TILE, VIEW_W, 100, Tex.skylineNear).setOrigin(0).setScrollFactor(0);
+
+    const map = this.make.tilemap({ data: streetTiles(), tileWidth: TILE, tileHeight: TILE });
+    const tiles = map.addTilesetImage(Tex.ground);
+    if (!tiles) throw new Error("street: ground tileset missing");
+    const layer = map.createLayer(0, tiles);
+    if (!layer) throw new Error("street: ground layer missing");
+    layer.setCollisionByExclusion([-1]);
+
+    this.cat = this.physics.add.sprite(40, VIEW_H - TILE * 3, Tex.catIdle[0]);
+    this.cat.body.setGravityY(GRAVITY).setSize(10, 10).setOffset(4, 6);
+    this.cat.setCollideWorldBounds(true);
+    this.physics.add.collider(this.cat, layer);
+    this.cameras.main.startFollow(this.cat, true, 0.12, 0.12);
+
+    const kb = this.input.keyboard;
+    if (!kb) throw new Error("street: keyboard input unavailable");
+    const K = Phaser.Input.Keyboard.KeyCodes;
+    this.keys = {
+      left: [kb.addKey(K.LEFT), kb.addKey(K.A)],
+      right: [kb.addKey(K.RIGHT), kb.addKey(K.D)],
+      jump: [kb.addKey(K.SPACE)],
+    };
+  }
+
+  update(): void {
+    const down = (ks: Phaser.Input.Keyboard.Key[]) => ks.some((k) => k.isDown);
+    const body = this.cat.body;
+    const onGround = body.blocked.down;
+
+    const dir = (down(this.keys.right) ? 1 : 0) - (down(this.keys.left) ? 1 : 0);
+    body.setVelocityX(dir * RUN_SPEED);
+    if (dir !== 0) this.cat.setFlipX(dir < 0);
+
+    if (onGround && this.keys.jump.some((k) => Phaser.Input.Keyboard.JustDown(k))) body.setVelocityY(-JUMP_SPEED);
+    if (!down(this.keys.jump) && body.velocity.y < -JUMP_CUT_SPEED) body.setVelocityY(-JUMP_CUT_SPEED);
+
+    if (!onGround) this.cat.anims.play("cat-jump", true);
+    else this.cat.anims.play(dir === 0 ? "cat-idle" : "cat-run", true);
+
+    const scrollX = this.cameras.main.scrollX;
+    this.far.tilePositionX = scrollX * 0.2;
+    this.near.tilePositionX = scrollX * 0.5;
+  }
+
+  private createAnimations(): void {
+    if (this.anims.exists("cat-idle")) return;
+    this.anims.create({ key: "cat-idle", frames: Tex.catIdle.map((key) => ({ key })), frameRate: 2, repeat: -1 });
+    this.anims.create({ key: "cat-run", frames: Tex.catRun.map((key) => ({ key })), frameRate: 12, repeat: -1 });
+    this.anims.create({ key: "cat-jump", frames: [{ key: Tex.catJump }] });
+  }
+}
