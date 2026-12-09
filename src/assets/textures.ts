@@ -102,7 +102,7 @@ function drawWith(scene: Phaser.Scene, key: string, w: number, h: number, paint:
 }
 
 // Deterministic building heights so the skyline looks the same every run.
-function skyline(ctx: CanvasRenderingContext2D, w: number, h: number, body: string, window: string, seed: number): void {
+function skyline(ctx: CanvasRenderingContext2D, w: number, h: number, body: string, windowColor: string, seed: number): void {
   let x = 0;
   let i = seed;
   while (x < w) {
@@ -110,7 +110,7 @@ function skyline(ctx: CanvasRenderingContext2D, w: number, h: number, body: stri
     const bh = Math.floor(h * 0.35) + ((i * 13) % 5) * Math.floor(h * 0.12);
     ctx.fillStyle = body;
     ctx.fillRect(x, h - bh, bw - 2, bh);
-    ctx.fillStyle = window;
+    ctx.fillStyle = windowColor;
     for (let wy = h - bh + 4; wy < h - 4; wy += 6)
       for (let wx = x + 3; wx < x + bw - 5; wx += 5) if ((wx * 3 + wy * 5 + i) % 7 === 0) ctx.fillRect(wx, wy, 2, 2);
     x += bw;

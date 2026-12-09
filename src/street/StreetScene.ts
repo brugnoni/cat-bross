@@ -30,6 +30,8 @@ export class StreetScene extends Phaser.Scene {
     right: Phaser.Input.Keyboard.Key[];
     jump: Phaser.Input.Keyboard.Key[];
   };
+  private lastX = 0;
+  private jumping = false; // only a jump's rise is cut on release, not other upward pushes
   private far!: Phaser.GameObjects.TileSprite;
   private near!: Phaser.GameObjects.TileSprite;
 
@@ -57,7 +59,7 @@ export class StreetScene extends Phaser.Scene {
     layer.setCollisionByExclusion([-1]);
 
     this.cat = this.physics.add.sprite(40, VIEW_H - TILE * 3, Tex.catIdle[0]);
-    this.cat.body.setGravityY(GRAVITY).setSize(10, 10).setOffset(3, 6); // centred, so flipping the sprite keeps the hitbox under the drawn cat
+    this.cat.body.setGravityY(GRAVITY).setSize(10, 13).setOffset(3, 3); // centred and covers the head, so flipping keeps the hitbox under the drawn cat
     this.cat.setCollideWorldBounds(true);
     this.physics.add.collider(this.cat, layer);
     this.cameras.main.startFollow(this.cat, true, 0.12, 0.12);
@@ -83,12 +85,21 @@ export class StreetScene extends Phaser.Scene {
 
     // Read the press every frame so a press made midair is consumed, not replayed on landing.
     const jumpPressed = this.keys.jump.some((k) => Phaser.Input.Keyboard.JustDown(k));
-    if (onGround && jumpPressed) body.setVelocityY(-JUMP_SPEED);
-    if (!down(this.keys.jump) && body.velocity.y < -JUMP_CUT_SPEED) body.setVelocityY(-JUMP_CUT_SPEED);
+    if (onGround) this.jumping = false;
+    if (onGround && jumpPressed) {
+      body.setVelocityY(-JUMP_SPEED);
+      this.jumping = true;
+    }
+    if (this.jumping && !down(this.keys.jump) && body.velocity.y < -JUMP_CUT_SPEED) body.setVelocityY(-JUMP_CUT_SPEED);
 
     if (!onGround) this.cat.anims.play(Anim.jump, true);
-    else this.cat.anims.play(dir === 0 ? Anim.idle : Anim.walk, true);
+    else {
+      // blocked.* is already reset when update() runs, so no movement since last frame means the Cat is pushing a wall.
+      const pushingWall = dir !== 0 && this.cat.x === this.lastX;
+      this.cat.anims.play(dir === 0 || pushingWall ? Anim.idle : Anim.walk, true);
+    }
 
+    this.lastX = this.cat.x;
     const scrollX = this.cameras.main.scrollX;
     this.far.tilePositionX = scrollX * 0.2;
     this.near.tilePositionX = scrollX * 0.5;
