@@ -12,6 +12,10 @@ _Avoid_: player, hero, kitten
 One playable stage, played from left to right, that ends at its **Goal**. It holds one **Street zone** and one or more **Sewer zones**.
 _Avoid_: stage, world, map
 
+**Run**:
+One play-through from the title screen to game over or level complete. Holds the **Cat**'s **Hearts**, **Lives** and collected items.
+_Avoid_: session, save, game state
+
 **Street zone**:
 The part of a **Level** above ground: street, sidewalks and rooftops under the full moon.
 _Avoid_: overworld, city zone
