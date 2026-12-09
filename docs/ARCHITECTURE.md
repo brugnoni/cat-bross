@@ -27,4 +27,5 @@ Write an ADR (`docs/adr/`) only when a decision is hard to reverse, surprising w
 - The **HUD** text uses a 3x5 pixel font from the asset factory, not Phaser text, so it stays crisp.
 - Shared sizes (tile, view) live in a Phaser-free module; the **Street zone** layout and its tile rules (which tiles are climbable) are Phaser-free data the scene turns into a tilemap.
 - `registry.set` fires a change even for the same value, so dispatching a **Run** event that changes nothing does not touch the registry.
+- The **Cat**'s movement runs in the physics `WORLD_STEP` handler, once per fixed 60 Hz step, not in `update()`, so it does not depend on the monitor's refresh rate. Arcade resets `blocked.*` once per frame, so on a frame with two steps a body moving up is treated as off the ground.
 - In dev builds the game is exposed as `window.game`, so play checks can step frames and read state from the console.

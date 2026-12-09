@@ -19,14 +19,14 @@ const Anim = { idle: "cat-idle", walk: "cat-walk", jump: "cat-jump-anim", climb:
 
 type Keys = Record<"left" | "right" | "up" | "down" | "jump", Phaser.Input.Keyboard.Key[]>;
 
-// What the player is doing this frame.
+// What the player is doing this physics step.
 type Input = { dir: number; vertical: number; jumpPressed: boolean; jumpHeld: boolean; onGround: boolean; time: number };
 
 export class StreetScene extends Phaser.Scene {
   private cat!: Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
   private map!: Phaser.Tilemaps.Tilemap;
   private keys!: Keys;
-  private lastX = 0;
+  private clock = 0; // ms of physics time, advanced once per physics step
   private jumping = false; // only a jump's rise is cut on release, not other upward pushes
   private climbSide: -1 | 0 | 1 = 0; // side of the wall the Cat holds: -1 left, 1 right, 0 not climbing
   private steerLockUntil = 0;
@@ -40,7 +40,7 @@ export class StreetScene extends Phaser.Scene {
 
   create(): void {
     // A restarted scene reuses this object, so per-play state is reset here, not in field initialisers.
-    this.lastX = 0;
+    this.clock = 0;
     this.jumping = false;
     this.climbSide = 0;
     this.steerLockUntil = 0;
@@ -95,9 +95,24 @@ export class StreetScene extends Phaser.Scene {
       down: [kb.addKey(K.DOWN), kb.addKey(K.S)],
       jump: [kb.addKey(K.SPACE)],
     };
+
+    // The Cat's logic runs once per physics step, right after collisions, so ground and wall flags are always fresh.
+    // Running it from update() instead ties it to the monitor's refresh rate (see #16).
+    // The physics plugin drops its world reference on shutdown, so keep our own to unsubscribe.
+    const world = this.physics.world;
+    const onStep = (delta: number) => this.step(delta);
+    world.on(Phaser.Physics.Arcade.Events.WORLD_STEP, onStep);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => world.off(Phaser.Physics.Arcade.Events.WORLD_STEP, onStep));
   }
 
-  update(time: number): void {
+  update(): void {
+    const scrollX = this.cameras.main.scrollX;
+    this.far.tilePositionX = scrollX * 0.2;
+    this.near.tilePositionX = scrollX * 0.5;
+  }
+
+  private step(delta: number): void {
+    this.clock += delta * 1000;
     const body = this.cat.body;
     if (currentRun(this).status !== "playing") {
       body.setVelocity(0, 0).setAllowGravity(false);
@@ -109,25 +124,22 @@ export class StreetScene extends Phaser.Scene {
     const input: Input = {
       dir: (held("right") ? 1 : 0) - (held("left") ? 1 : 0),
       vertical: (held("down") ? 1 : 0) - (held("up") ? 1 : 0),
-      // Read the press every frame so a press made midair is consumed, not replayed on landing.
+      // Read the press every step so a press made midair is consumed, not replayed on landing.
       jumpPressed: this.keys.jump.some((k) => Phaser.Input.Keyboard.JustDown(k)),
       jumpHeld: held("jump"),
-      onGround: body.blocked.down,
-      time,
+      // Arcade resets blocked.* once per frame, not per step: on a frame with two steps the flag is stale right
+      // after a jump, so a body moving up is never on the ground.
+      onGround: body.blocked.down && body.velocity.y >= 0,
+      time: this.clock,
     };
 
     if (this.climbSide !== 0) this.climb(input);
     else this.move(input);
-
-    this.lastX = this.cat.x;
-    const scrollX = this.cameras.main.scrollX;
-    this.far.tilePositionX = scrollX * 0.2;
-    this.near.tilePositionX = scrollX * 0.5;
   }
 
   private move({ dir, jumpPressed, jumpHeld, onGround, time }: Input): void {
     const body = this.cat.body;
-    // Re-apply the locked push every frame: a wall collision zeroes it, and the ledge hop must keep pushing once clear.
+    // Re-apply the locked push every step: a wall collision zeroes it, and the ledge hop must keep pushing once clear.
     if (time < this.steerLockUntil) body.setVelocityX(this.lockedVx);
     else {
       body.setVelocityX(dir * WALK_SPEED);
@@ -155,8 +167,7 @@ export class StreetScene extends Phaser.Scene {
 
     if (!onGround) this.cat.anims.play(Anim.jump, true);
     else {
-      // blocked.* is already reset when update() runs, so no movement since last frame means the Cat is pushing a wall.
-      const pushingWall = dir !== 0 && this.cat.x === this.lastX;
+      const pushingWall = (dir > 0 && body.blocked.right) || (dir < 0 && body.blocked.left);
       this.cat.anims.play(dir === 0 || pushingWall ? Anim.idle : Anim.walk, true);
     }
   }

@@ -52,8 +52,10 @@ export function streetLayout(): StreetLayout {
 export function kibbleSpots(tiles: number[][]): [number, number][] {
   const spots: [number, number][] = [];
   for (let x = 80; x < STREET_TILES_W * TILE - 56; x += 24) {
-    // A Kibble is 6 px wide, so check both columns its edges fall in.
-    const cols = [Math.floor((x - 3) / TILE), Math.floor((x + 2) / TILE)];
+    // Check the Kibble's column and one on each side, so it never sits against the face of a taller column
+    // where the Cat would hit the wall before touching it (#16).
+    const col = Math.floor(x / TILE);
+    const cols = [col - 1, col, col + 1];
     const top = tiles.findIndex((row) => cols.some((c) => row[c] !== StreetTile.empty)) * TILE;
     // High spots stay below the HUD band at the top of the screen.
     spots.push([x, Math.max(HUD_BAND, top - (x % 96 === 8 ? 40 : 8))]);
